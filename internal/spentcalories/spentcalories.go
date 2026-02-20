@@ -2,6 +2,7 @@ package spentcalories
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"strconv"
 	"strings"
@@ -26,8 +27,11 @@ func parseTraining(data string) (int, string, time.Duration, error) {
 	}
 	// преобразуем количество шагов в int с возможными ошибками
 	steps, err := strconv.Atoi(parts[0])
-	if err != nil || steps <= 0 {
-		return 0, "", 0, err
+	if err != nil {
+		return 0, "", 0, errors.New("некорректный формат данных")
+	}
+	if steps <= 0 {
+		return 0, "", 0, errors.New("количество шагов должно быть положительным")
 	}
 	// получаем вид активности
 	activity := parts[1]
@@ -36,6 +40,9 @@ func parseTraining(data string) (int, string, time.Duration, error) {
 	if err != nil {
 		return 0, "", 0, err
 	}
+	if duration <= 0 {
+	return 0, "", 0, errors.New("продолжительность должна быть положительной")
+    }
 	// если всё прошло успешно возвращаем результат
 	return steps, activity, duration, nil
 }
@@ -97,11 +104,12 @@ func TrainingInfo(data string, weight, height float64) (string, error) {
 		return "", errors.New("неизвестный тип тренировки")
 	}
 	// формируем строку с информацией о тренировке
-	result := fmt.Srintf(`Тип тренировки: %s
-	Длительность: %.2f ч.
-	Дистанция: %.2f км.
-	Скорость: %.2f км/ч.
-	Сожгли калорий: %.2f`, activity, duration.Hours(), distanceKm, speedKmPerH, calories)
+	result := fmt.Sprintf(
+		"Тип тренировки: %s\n"+
+			"Длительность: %.2f ч.\n"+
+			"Дистанция: %.2f км.\n"+
+			"Скорость: %.2f км/ч\n"+
+			"Сожгли калорий: %.2f\n", activity, duration.Hours(), distanceKm, speedKmPerH, calories)
 	return result, nil
 }
 
@@ -115,7 +123,7 @@ func RunningSpentCalories(steps int, weight, height float64, duration time.Durat
 	// переводим продолжительность в минуты
 	durationInMinutes := duration.Minutes()
 	// расчитываем количество калорий
-	calories := (weight * speed * durationInMinutes) / minInH
+	calories := (weight * speed * durationInMinutes * 2 * walkingCaloriesCoefficient) / minInH
 	// возвращаем результат
 	return calories, nil
 }
@@ -130,9 +138,7 @@ func WalkingSpentCalories(steps int, weight, height float64, duration time.Durat
 	// переводим продолжительность в минуты
 	durationInMinutes := duration.Minutes()
 	// рассчитываем количество калорий
-	calories := (weight * speed * durationInMinutes) / minInH
-	// умножаем на корректирующий коэффицент для ходьбы
-	calories *= walkingCaloriesCoefficient
+	calories := (weight * speed * durationInMinutes * walkingCaloriesCoefficient) / minInH
 	// возвращаем результат
 	return calories, nil
 }

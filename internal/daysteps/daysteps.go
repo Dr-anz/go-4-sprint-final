@@ -3,9 +3,12 @@ package daysteps
 import (
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Yandex-Practicum/tracker/internal/spentcalories"
 )
 
 const (
@@ -13,8 +16,6 @@ const (
 	stepLength = 0.65
 	// Количество метров в одном километре
 	mInKm = 1000
-	// коэффициент для расчета длины шага на основе роста.
-	stepLengthCoefficient = 0.45
 )
 
 func parsePackage(data string) (int, time.Duration, error) {
@@ -26,13 +27,16 @@ func parsePackage(data string) (int, time.Duration, error) {
 	}
 	// приобразование количества шагов в int
 	steps, err := strconv.Atoi(parts[0])
-	if err != nil || steps <= 0 {
-		return 0, 0, err
+	if err != nil {
+		return 0, 0, errors.New("некорректный формат данных")
+	}
+	if steps <= 0 {
+		return 0, 0, errors.New("количество шагов должно быть положительным")
 	}
 	// преобразование продолжительности в time.Duration
 	duration, err := time.ParseDuration(parts[1])
-	if err != nil {
-		return 0, 0, err
+	if err != nil || duration <= 0 {
+		return 0, 0, errors.New("некорректная продолжительность")
 	}
 	// возврат результатов
 	return steps, duration, nil
@@ -42,7 +46,7 @@ func DayActionInfo(data string, weight, height float64) string {
 	// получить данные с помощью parsePackage()
 	steps, duration, err := parsePackage(data)
 	if err != nil {
-		fmt.Println(err)
+		log.Println(err)
 		return ""
 	}
 	// проверить количество шагов
@@ -50,10 +54,15 @@ func DayActionInfo(data string, weight, height float64) string {
 		return ""
 	}
 	// вычислить дистанцию
-	distanceInMeters := float64(steps) * (height * stepLengthCoefficient)
+	distanceInMeters := float64(steps) * stepLength
 	distanceInKm := distanceInMeters / mInKm
 	// вычислить калории
-	calories, _ := WalkingSpentCalories(steps, weight, height, duration)
+	calories, err := spentcalories.WalkingSpentCalories(steps, weight, height, duration)
+	// обработка ошибки
+	if err != nil {
+		log.Println(err)
+		return ""
+	}
 	// сформировать и вернуть результат
-	return fmt.Sprintf("Количество шагов: %d.\nДистанция составила %.2f км.\nВы сожгли %.2f ккал.", steps, distanceInKm, calories)
+	return fmt.Sprintf("Количество шагов: %d.\nДистанция составила %.2f км.\nВы сожгли %.2f ккал.\n", steps, distanceInKm, calories)
 }
